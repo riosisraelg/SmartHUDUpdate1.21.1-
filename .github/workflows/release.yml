@@ -97,5 +97,25 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
+          prerelease: true
           fail_on_unmatched_files: true
           files: release/*.jar
+
+      # Every release is a pre-release and starts with this notice. This also
+      # covers releases made on the website. Safe to run again: the notice is
+      # only added once.
+      - name: Add notice and mark as pre-release
+        if: github.event_name == 'release' || startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          NOTICE='> **Notice:** This project was 100% vibe-coded by AI. It is an experimental project. This mod is exclusively distributed via GitHub and is not available on standard mod providers such as CurseForge or Modrinth.'
+          gh release view "$TAG" --json body --jq '.body' > old-notes.md
+          if grep -qF '100% vibe-coded by AI' old-notes.md; then
+            gh release edit "$TAG" --prerelease
+          else
+            { printf '%s\n\n' "$NOTICE"; cat old-notes.md; } > notes.md
+            gh release edit "$TAG" --prerelease --notes-file notes.md
+          fi
